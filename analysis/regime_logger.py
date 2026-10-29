@@ -54,21 +54,19 @@ def log_bitcodes(
 
     model.eval()
     with torch.no_grad():
+        from alrnn.training import predict_sequence_using_itf, predict_sequence_using_gtf
+        x_batch = torch.tensor(observations, dtype=torch.float32).unsqueeze(0)
         if forcing_mode == 'itf':
-            from alrnn.training import predict_sequence_using_itf
-            x_batch = torch.tensor(observations, dtype=torch.float32).unsqueeze(0)
             _, pwl_states = predict_sequence_using_itf(
                 model, x_batch, alpha=alpha, return_pwl_states=True,
             )  # pwl_states: (1, T, P)
-            pwl_np = pwl_states[0].cpu().numpy()  # (T, P)
-            for t in range(T):
-                bitcodes[t] = _pack_bits((pwl_np[t] >= 0).astype(int))
         else:
-            x = torch.tensor(observations, dtype=torch.float32)
-            for t in range(T):
-                z = model.obs_to_latent(x[t])
-                bitcodes[t] = _pack_bits((z[-model.P:] >= 0).int().cpu().numpy())
-
+            _, pwl_states = predict_sequence_using_gtf(
+                model, x_batch, alpha=alpha, return_pwl_states=True,
+            )
+        pwl_np = pwl_states[0].cpu().numpy()  # (T, P)
+        for t in range(T):
+            bitcodes[t] = _pack_bits((pwl_np[t] >= 0).astype(int))
     return bitcodes
 
 
