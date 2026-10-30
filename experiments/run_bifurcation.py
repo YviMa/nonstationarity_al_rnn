@@ -31,98 +31,34 @@ from the repository root.
 import os
 import sys
 import mlflow
+import hydra
+import subprocess
+from omegaconf import OmegaConf, DictConfig
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from data.switching_ode import generate_switching_ode
 from experiments.runner import run_experiment
 
-
-# ---------------------------------------------------------------------------
-# Experiment configuration
-# ---------------------------------------------------------------------------
-CONFIG = {
-    # --- ODE system --------------------------------------------------------
-    "system": "fitzhugh_nagumo",      # "hopf" | "van_der_pol" | "fitzhugh_nagumo"
-
-    # Bifurcation parameter per segment (one entry per segment):
-    #
-    #   hopf:            μ — negative → stable fixed point (spiral to origin)
-    #                        positive → limit cycle of radius √μ
-    #                    Recommended: [0.5, -0.5]  (limit cycle → decay)
-    #
-    #   van_der_pol:     μ — MUST be positive for oscillations (μ < 0 → fixed point!)
-    #                        small μ → near-harmonic sine wave (amplitude ≈ 2)
-    #                        large μ → relaxation oscillation (sharp spikes)
-    #                    Recommended: [0.5, 3.0]
-    #
-    #   fitzhugh_nagumo: I_ext — below ~0.34 → quiescent, above → spiking
-    #                    Recommended: [0.2, 0.7]
-  #  "param_values": [0.5, -0.1],
-   # "param_values": [0.1, 3.0],
-    "param_values": [0.33, .7],
-
-    "segment_lengths": [400, 400],
-    "dt": 0.5,            # RK4 integration step size
-    "warmup": 0,          # warmup steps before recording (lands on attractor)
-    "noise_std": 0.0,
-    "random_seed": 42,
-
-    # System-specific kwargs (forwarded to ODE factory):
-    "omega": 1.0,          # hopf only: angular frequency of the limit cycle
-
-    # --- temporal external input -------------------------------------------
-    "use_temporal_input": True,
-    "temporal_input_mode": "linear",         # 'none' | 'linear' | 'fourier'
-    "temporal_input_target": "all",          # 'all' | 'pwl_only' | 'monotone_gate'
-
-    # --- model -------------------------------------------------------------
-    "M": 20,
-    "P": 2,
-    "P_switch": None,   # slow-switching units; None = all P (backward-compatible)
-
-    # --- training ----------------------------------------------------------
-    "num_epochs": 300,
-    "batch_size": 16,
-    "sequence_length": 50,
-    "alpha": 1.0,
-    "end_alpha": 1.0,
-    "n_interleave": 2,
-    "start_lr": 1e-3,
-    "end_lr": 1e-4,
-    "batches_per_epoch": 10,
-    "forcing_mode": "itf",
-    "device": "cpu",
-    "verbose": True,
-
-    # --- regularisation ----------------------------------------------------
-    "switch_lambda": 0.0,
-    "pwl_timescale": 0.95,
-    "timescale_lambda": 0.0,
-    "incoming_lambda": 0.0,
-    "pwl_state_lambda": 0.0,   # L2 penalty on |h[-P:]|² — prevents post-switch divergence
-
-    # --- output ------------------------------------------------------------
-    "figure_path": "bifurcation_results/alignment.png",
-    "plot_every": 100,
-
-    # --- consistency -------------------------------------------------------
-    "n_runs": 1,
-}
-
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
-def main(cfg: dict = CONFIG):
+@hydra.main(version_base=None, config_path="conf", config_name="bifurcation")
+def main(config: DictConfig):
 
     mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
     mlflow.set_experiment("Bifurcation")
 
-    with mlflow.start_run() as run:
+    parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
+
+    cfg = OmegaConf.to_container(config, resolve=True)
+
+    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
 
         mlflow.log_params(cfg)
+        mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
 
         system = cfg["system"]
 

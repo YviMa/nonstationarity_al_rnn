@@ -17,12 +17,15 @@ import os
 import sys
 import mlflow
 import tempfile
+import hydra
 from pathlib import Path
+from omegaconf import OmegaConf, DictConfig
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
 import torch
+import subprocess
 
 from models.temporal_input import TemporalInput
 from alrnn import train_alrnn
@@ -30,76 +33,6 @@ from alrnn.training import predict_sequence_using_gtf
 from analysis.regime_logger import log_bitcodes, bitcodes_from_pwl_states, count_unique_regimes, regime_change_times
 from analysis.alignment import temporal_alignment_score, plot_alignment, plot_bitcode_distributions
 from analysis.consistency import bitcode_consistency
-
-# ---------------------------------------------------------------------------
-# Experiment configuration
-# ---------------------------------------------------------------------------
-CONFIG = {
-    # --- which generator to use -------------------------------------------
-    "data_type": "sinusoid",   # "sinusoid" | "var"
-
-    # --- shared data params ------------------------------------------------
-    "n_nodes": 3,
-    "n_switches": 1,
-    "switch_strength": 0.5,    # 0 = no change, 1 = fully new
-    "segment_lengths": [200,200],
-    "noise_std": 0.00,
-    "random_seed": 42,
-
-    # --- sinusoid-specific (only used when data_type == "sinusoid") --------
-    "n_components": 3,         # sinusoidal components per node
-    "freq_range": [0.05, 0.2], # cycles/sample → periods 10–20 steps
-
-    # --- VAR-specific (only used when data_type == "var") ------------------
-    "spectral_radius": 0.9,
-    "n_oscillation_modes": None,   # None = n_nodes // 2
-
-    # --- temporal external input -------------------------------------------
-    "use_temporal_input": True,
-    "temporal_input_mode": "linear",   # 'none' | 'linear' | 'fourier'
-
-    # --- model -------------------------------------------------------------
-    # ITF: M must be >= N + P; the last M-N units evolve freely (true memory).
-    # GTF: only M=N is meaningful — obs_to_latent re-initialises all extra units
-    #      from the current observation at every step, so M>N adds no recurrence.
-    "M": 20,   # for ITF with N=2, P=2: M >= 4; extra units give free latent memory
-    "P": 1,
-
-    # --- training ----------------------------------------------------------
-    # sequence_length should cover ≥ 2 full cycles of the slowest frequency.
-    # With freq_min=0.05 the slowest period is 20 steps → use ≥ 40.
-    "num_epochs": 300,
-    "batch_size": 16,
-    "sequence_length": 100,
-    "alpha": 1.0,
-    "end_alpha": 1.0,
-    # n_interleave: apply teacher forcing every this many steps.
-    "n_interleave": 1,
-    "start_lr": 1e-3,
-    "end_lr": 1e-4,
-    "batches_per_epoch": 10,
-    "forcing_mode": "itf",    # ITF lets M-N units carry free latent memory
-    "device": "cpu",
-    "verbose": True,
-
-    # --- regularisation ----------------------------------------------------
-    # Differentiable switch-count penalty (scale-invariant event-based proxy).
-    # 0.0 = disabled; try 1e-2 … 1.0.
-    "switch_lambda": .0,
-    # Slow-timescale init for PWL units: A[-P:] is set to this value at init.
-    # None = use standard init; ~0.98 gives near-unit-root slow drift.
-    "pwl_timescale": 0.95,
-    # L2 penalty pulling A[-P:] back toward pwl_timescale during training.
-    # 0.0 = disabled; try 1e-2 … 1.0.
-    "timescale_lambda": 0,
-
-    # --- output ------------------------------------------------------------
-    "figure_path": "alignment.png",
-    # Plot the alignment figure every this many epochs during training.
-    # None = only plot at the end.
-    "plot_every": 100,
-}
-
 
 def _generate_data(cfg: dict):
     """Dispatch to the configured data generator."""
@@ -128,15 +61,22 @@ def _generate_data(cfg: dict):
     else:
         raise ValueError(f"Unknown data_type: {cfg['data_type']!r}")
 
-
-def main(cfg: dict = CONFIG) -> None:
+@hydra.main(version_base=None, config_path="conf", config_name="switching_var")
+def main(config: DictConfig) -> None:
 
     mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
     mlflow.set_experiment("SwitchingVAR")
     ti_target = cfg.get("temporal_input_target", "all")
-    with mlflow.start_run() as run:
-
+    parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
+    
+    cfg = OmegaConf.to_container(config, resolve=True)
+    
+    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
+    
         mlflow.log_params(cfg)
+        mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
+
         # ------------------------------------------------------------------
         # 1. Generate dataset
         # ------------------------------------------------------------------

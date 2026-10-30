@@ -31,6 +31,9 @@ from the repository root.
 import os
 import sys
 import mlflow
+import hydra
+import subprocess
+from omegaconf import OmegaConf, DictConfig
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -39,94 +42,26 @@ import numpy as np
 from data.switching_var import generate_switching_var
 from experiments.runner import run_experiment
 
-
-# ---------------------------------------------------------------------------
-# Experiment configuration
-# ---------------------------------------------------------------------------
-CONFIG = {
-    # --- scenario -----------------------------------------------------------
-    # "modular_to_hub" | "critical_slowing" | "sign_flip" | "random"
-    "scenario": "modular_to_hub",
-  #  "scenario": "critical_slowing",
-  #  "scenario": "sign_flip",
-
-    # --- data ---------------------------------------------------------------
-    # n_nodes must be even >= 4 for structured scenarios
-    "n_nodes": 6,
-    "segment_lengths": [200, 200],
-    "noise_std": 0.05,
-    "random_seed": 42,
-
-    # --- scenario-specific params -------------------------------------------
-    # shared by modular_to_hub / sign_flip / random:
-    "spectral_radius": 0.90,
-
-    # modular_to_hub: strength of hub outgoing connections (segment 2)
-    "hub_strength": 0.2,
-    # modular_to_hub: cross-cluster coupling magnitude in segment 1
-    "cross_coupling": 0.05,
-
-    # critical_slowing: spectral radii for the two segments
-    "sr_low":  0.8,
-    "sr_high": 0.95,
-
-    # random: interpolation strength between consecutive matrices (0=no change)
-    "switch_strength": 0.3,
-
-    # all scenarios: number of complex-conjugate eigenvalue pairs (None = n//2)
-    "n_oscillation_modes": None,
-
-    # --- temporal external input --------------------------------------------
-    "use_temporal_input": True,
-    "temporal_input_mode": "linear",         # 'none' | 'linear' | 'fourier'
-    "temporal_input_target": "monotone_gate",          # 'all' | 'pwl_only' | 'monotone_gate'
-
-    # --- model ---------------------------------------------------------------
-    "M": 30,
-    "P": 1,
-    "P_switch": None,   # slow-switching units; None = all P (backward-compatible)
-
-    # --- training ------------------------------------------------------------
-    "num_epochs": 300,
-    "batch_size": 16,
-    "sequence_length": 75,
-    "alpha": 1.0,
-    "end_alpha": 1.0,
-    "n_interleave": 4,
-    "start_lr": 1e-3,
-    "end_lr": 1e-3,
-    "batches_per_epoch": 10,
-    "forcing_mode": "itf",
-    "device": "cpu",
-    "verbose": True,
-
-    # --- regularisation ------------------------------------------------------
-    "switch_lambda": 0.0,
-    "pwl_timescale": 0.5,
-    "timescale_lambda": 0.001,
-    "incoming_lambda": 0.01,
-    "pwl_state_lambda": 0.01,   # L2 penalty on |h[-P:]|² — prevents post-switch divergence
-
-    # --- output --------------------------------------------------------------
-    # {scenario} is filled in automatically.
-    "figure_path": "var_results/{scenario}_alignment.png",
-    "plot_every": 100,
-
-    # --- consistency ---------------------------------------------------------
-    "n_runs": 1,
-}
-
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
-def main(cfg: dict = CONFIG) -> None:
+@hydra.main(version_base=None, config_path="conf", config_name="var")
+def main(config: DictConfig) -> None:
 
     mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
     mlflow.set_experiment("VAR")
 
-    with mlflow.start_run() as run:
+    parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
+
+    cfg = OmegaConf.to_container(config, resolve=True)
+    
+    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
+    
+        mlflow.log_params(cfg)
+        mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
+
 
         mlflow.log_params(cfg)
 

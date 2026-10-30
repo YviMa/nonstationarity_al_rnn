@@ -1,0 +1,53 @@
+# --- data -----------------------------------------------------------------
+# Which study to use.  Keys: "fisher" | "gschwind" | "reeves" | "rowland"
+"study": "fisher"
+# Subject index (0 … n_subjects - 1).  Set to None to print subject count
+# and exit without training.
+"subject_id": 3
+
+# --- temporal external input ----------------------------------------------
+"use_temporal_input": True
+"temporal_input_mode": "linear"        # 'none' | 'linear' | 'fourier'
+"temporal_input_target": "monotone_gate"        # 'all' | 'pwl_only' | 'monotone_gate'
+
+# --- model ----------------------------------------------------------------
+"M": 30
+"P": 1
+"P_switch": None   # slow-switching units; None = all P (backward-compatible)
+
+# --- training -------------------------------------------------------------
+"num_epochs": 300
+# sequence_length=None uses the full trajectory each step.
+# batch_size must stay 1 — any larger value would sample the same start
+# index (0) repeatedly and compute identical gradients.
+"batch_size": 1
+"sequence_length": None
+"alpha": 1.0
+"end_alpha": 1.0
+"n_interleave": 1
+"start_lr": 1e-3
+"end_lr": 1e-3
+"batches_per_epoch": 10
+"forcing_mode": "itf"
+"device": "cpu"
+"verbose": True
+
+# --- regularisation -------------------------------------------------------
+"switch_lambda": 0.0
+"pwl_timescale": 0.95
+"timescale_lambda": 0.0
+"incoming_lambda": 0.01
+"pwl_state_lambda": 0.1   # L2 penalty on |h[-P:]|² — prevents post-switch divergence
+
+# --- output ---------------------------------------------------------------
+# {study} and {subject_id} are filled in automatically.
+"figure_path": "ema_results/ema_{study}_s{subject_id:03d}_alignment.png"
+# Mid-training alignment plots every N epochs (None = only at the end).
+"plot_every": 100
+# Maximum number of observation panels in the alignment plot.
+# EMA studies can have 20+ items; 3 keeps the figure readable.
+"plot_max_nodes": 2
+
+# --- consistency ----------------------------------------------------------
+# Number of independent runs for ARI consistency scoring (1 = disabled).
+"n_runs": 1

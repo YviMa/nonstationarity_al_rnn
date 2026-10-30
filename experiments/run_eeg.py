@@ -26,6 +26,9 @@ from the repository root.
 import os
 import sys
 import mlflow
+import hydra
+import subprocess
+from omegaconf import OmegaConf, DictConfig
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -45,76 +48,25 @@ _PATIENT_SESSIONS = {
     "chb15": (10, 15, 17, 20, 22, 28),
 }
 
-CONFIG = {
-    # --- data -----------------------------------------------------------------
-    # Which patient to use ('chb03' | 'chb15').
-    "patient": "chb15",
-    # Which session to use.  chb03: 1–4  |  chb15: 10, 15, 17, 20, 22, 28.
-    "session": 20,
-    # Downsample the time axis by this integer factor before training.
-    # At 256 Hz a single window can be 10 000+ samples; subsampling reduces
-    # the sequence length and focuses the model on slower dynamics.
-    # 1 = no subsampling; 8 → effective 32 Hz; 16 → effective 16 Hz.
-    "subsample_factor": 16,
-
-    # --- temporal external input ----------------------------------------------
-    "use_temporal_input": True,
-    "temporal_input_mode": "linear",        # 'none' | 'linear' | 'fourier'
-    "temporal_input_target": "monotone_gate",  # 'all' | 'pwl_only' | 'monotone_gate'
-
-    # --- model ----------------------------------------------------------------
-    "M": 100,
-    "P": 4,
-    # P_switch: slow-switching units that receive temporal input + regularization.
-    # None = all P units are slow-switching (backward-compatible).
-    # E.g. P_switch=1: 1 slow seizure-detection unit + 1 free geometry unit.
-    "P_switch": 2,
-
-    # --- training -------------------------------------------------------------
-    "num_epochs": 500,
-    "batch_size": 16,
-    "sequence_length": 50,
-    "alpha": 1.0,
-    "end_alpha": 1.0,
-    "n_interleave": 4,
-    "start_lr": 1e-3,
-    "end_lr": 5e-4,
-    "batches_per_epoch": 10,
-    "forcing_mode": "itf",
-    "device": "cpu",
-    "verbose": True,
-
-    # --- regularisation -------------------------------------------------------
-    "switch_lambda":    0.0,
-    "pwl_timescale":    0.5,
-    "timescale_lambda": 0.01,
-    "incoming_lambda":  0.1,
-    "pwl_state_lambda": 0.01,
-
-    # --- output ---------------------------------------------------------------
-    # {patient} and {session} are filled in automatically.
-    "figure_path": "eeg_results/eeg_{patient}_s{session:02d}_alignment.png",
-    # Mid-training alignment plots every N epochs (None = only at the end).
-    "plot_every": 100,
-    # Maximum number of EEG channel panels to show in the alignment plot.
-    # With 23 channels the figure would be unreadably tall; 4 keeps it compact.
-    "plot_max_nodes": 4,
-
-    # --- consistency ----------------------------------------------------------
-    "n_runs": 1,
-}
-
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
-def main(cfg: dict = CONFIG):
+@hydra.main(version_base=None, config_path="conf", config_name="eeg")
+def main(config: DictConfig):
 
     mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
     mlflow.set_experiment("EEG")
     
-    with mlflow.start_run() as run:
+    parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
+
+    cfg = OmegaConf.to_container(config, resolve=True)
+    
+    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
+    
+        mlflow.log_params(cfg)
+        mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
     
         mlflow.log_params(cfg)
         

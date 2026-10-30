@@ -29,6 +29,8 @@ import os
 import sys
 import mlflow
 import subprocess
+import hydra
+from omegaconf import DictConfig, OmegaConf
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -37,86 +39,21 @@ import numpy as np
 from data.switching_ode import generate_switching_ode
 from experiments.runner import run_experiment
 
-
-# ---------------------------------------------------------------------------
-# Experiment configuration
-# ---------------------------------------------------------------------------
-CONFIG = {
-    # --- Lorenz parameter per segment (ρ / rho) ----------------------------
-    # [28, 35]    both chaotic, different attractor shape
-    # [14, 28]    fixed-point (C±) → strange attractor
-    # [28, 99.96] chaos → period-3 window
-    #"param_values": [28.0, 99.96],
-    "param_values": [28],
-
-    # --- Fixed Lorenz parameters (forwarded as system_kwargs) ---------------
-    "sigma": 10.0,
-    "beta":  8.0 / 3.0,
-
-    # --- Integration ----------------------------------------------------------
-    "segment_lengths": [30000],  # samples per segment
-    "dt": 0.02,                        # RK4 step size (0.01 = standard)
-    "warmup": 2000,                    # steps to land on attractor before recording
-    "noise_std": 0.0,
-    "random_seed": 42,
-
-    # --- Temporal external input ----------------------------------------------
-    "use_temporal_input": True,
-    "temporal_input_mode": "linear",         # 'none' | 'linear' | 'fourier'
-    "temporal_input_target": "monotone_gate",          # 'all' | 'pwl_only' | 'monotone_gate'
-
-    # --- Model ----------------------------------------------------------------
-    "M": 30,
-    "P": 5,
-    # P_switch: slow-switching units that receive temporal input + regularization.
-    # None = all P units are slow-switching (backward-compatible).
-    # Set e.g. P_switch=1 to designate only 1 slow unit and let the rest
-    # switch freely for local nonlinear approximation of the attractor.
-    "P_switch": 1,
-
-    # --- Training -------------------------------------------------------------
-    "num_epochs": 500,
-    "batch_size": 32,
-    "sequence_length": 78,
-    "alpha": 1.0,
-    "end_alpha": 1.0,
-    # Lorenz is chaotic — use a larger n_interleave to prevent error blow-up
-    # during free runs.  4–8 is typical for the classic attractor.
-    "n_interleave": 10,
-    "start_lr": 1e-3,
-    "end_lr": 1e-4,
-    "batches_per_epoch": 10,
-    "forcing_mode": "itf",
-    "device": "cpu",
-    "verbose": True,
-
-    # --- Regularisation -------------------------------------------------------
-    "switch_lambda":    0.001,
-    "pwl_timescale":    0.5,
-    "timescale_lambda": 1.,
-    "incoming_lambda":  1.,
-    "pwl_state_lambda": 0.0,   # L2 penalty on |h[-P:]|² — prevents post-switch divergence
-
-    # --- Output ---------------------------------------------------------------
-    "figure_path": "lorenz_results/lorenz_alignment.png",
-    # Mid-training alignment plots every N epochs (None = only at the end).
-    "plot_every": 100,
-
-    # --- Consistency ----------------------------------------------------------
-    "n_runs": 1,
-}
-
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-
-def main(cfg: dict = CONFIG):
+@hydra.main(version_base=None, config_path="conf", config_name="lorenz")
+def main(config: DictConfig):
 
     mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow.db")
     mlflow.set_experiment("Lorenz63")
 
-    with mlflow.start_run() as run:
+    parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
+
+    cfg = OmegaConf.to_container(config, resolve=True)
+    
+    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
 
         mlflow.log_params(cfg)
         mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())

@@ -19,12 +19,15 @@ import os
 import sys
 import mlflow
 import tempfile
+import hydra
 from pathlib import Path
+from omegaconf import OmegaConf, DictConfig
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
 import torch
+import subprocess
 
 from models.temporal_input import TemporalInput
 from alrnn import train_alrnn
@@ -49,67 +52,6 @@ STUDIES = {
     "reeves":   "processed_data_reeves.npy",
     "rowland":  "processed_data_rowland.npy",
 }
-
-
-# ---------------------------------------------------------------------------
-# Experiment configuration
-# ---------------------------------------------------------------------------
-CONFIG = {
-    # --- data -----------------------------------------------------------------
-    # Which study to use.  Keys: "fisher" | "gschwind" | "reeves" | "rowland"
-    "study": "fisher",
-    # Subject index (0 … n_subjects - 1).  Set to None to print subject count
-    # and exit without training.
-    "subject_id": 3,
-
-    # --- temporal external input ----------------------------------------------
-    "use_temporal_input": True,
-    "temporal_input_mode": "linear",         # 'none' | 'linear' | 'fourier'
-    "temporal_input_target": "monotone_gate",          # 'all' | 'pwl_only' | 'monotone_gate'
-
-    # --- model ----------------------------------------------------------------
-    "M": 30,
-    "P": 1,
-    "P_switch": None,   # slow-switching units; None = all P (backward-compatible)
-
-    # --- training -------------------------------------------------------------
-    "num_epochs": 300,
-    # sequence_length=None uses the full trajectory each step.
-    # batch_size must stay 1 — any larger value would sample the same start
-    # index (0) repeatedly and compute identical gradients.
-    "batch_size": 1,
-    "sequence_length": None,
-    "alpha": 1.0,
-    "end_alpha": 1.0,
-    "n_interleave": 1,
-    "start_lr": 1e-3,
-    "end_lr": 1e-3,
-    "batches_per_epoch": 10,
-    "forcing_mode": "itf",
-    "device": "cpu",
-    "verbose": True,
-
-    # --- regularisation -------------------------------------------------------
-    "switch_lambda": 0.0,
-    "pwl_timescale": 0.95,
-    "timescale_lambda": 0.0,
-    "incoming_lambda": 0.01,
-    "pwl_state_lambda": 0.1,   # L2 penalty on |h[-P:]|² — prevents post-switch divergence
-
-    # --- output ---------------------------------------------------------------
-    # {study} and {subject_id} are filled in automatically.
-    "figure_path": "ema_results/ema_{study}_s{subject_id:03d}_alignment.png",
-    # Mid-training alignment plots every N epochs (None = only at the end).
-    "plot_every": 100,
-    # Maximum number of observation panels in the alignment plot.
-    # EMA studies can have 20+ items; 3 keeps the figure readable.
-    "plot_max_nodes": 2,
-
-    # --- consistency ----------------------------------------------------------
-    # Number of independent runs for ARI consistency scoring (1 = disabled).
-    "n_runs": 1,
-}
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -149,12 +91,20 @@ def _interpolate_nans(x: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-
-def main(cfg: dict = CONFIG):
+@hydra.main(version_base=None, config_path="conf", config_name="ema")
+def main(config: DictConfig):
     mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
     mlflow.set_experiment("EMA")
     
-    with mlflow.start_run() as run:
+    parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
+
+    cfg = OmegaConf.to_container(config, resolve=True)
+    
+    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
+    
+        mlflow.log_params(cfg)
+        mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
 
         mlflow.log_params(cfg)
 

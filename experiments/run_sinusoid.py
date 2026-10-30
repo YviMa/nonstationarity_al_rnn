@@ -13,80 +13,33 @@ from the repository root.
 import os
 import sys
 import mlflow
+import hydra
+import subprocess
+from omegaconf import DictConfig, OmegaConf
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from data.switching_sinusoid import generate_switching_sinusoid
 from experiments.runner import run_experiment
 
-
-# ---------------------------------------------------------------------------
-# Experiment configuration
-# ---------------------------------------------------------------------------
-CONFIG = {
-    # --- data ----------------------------------------------------------------
-    "n_nodes": 5,
-    "n_switches": 2,
-    # How much frequencies change at each switch: 0 = identical, 1 = fully new.
-    "switch_strength": 0.4,
-    "segment_lengths": [300, 200, 300],
-    "n_components": 3,           # sinusoidal components per node
-    "freq_range": [0.03, 0.3],   # cycles/sample #0.1,0.2
-    "noise_std": 0.05,
-    "random_seed": 42,
-
-    # --- temporal external input --------------------------------------------
-    "use_temporal_input": True,
-    "temporal_input_mode": "linear",         # 'none' | 'linear' | 'fourier'
-    "temporal_input_target": "monotone_gate",          # 'all' | 'pwl_only' | 'monotone_gate'
-
-    # --- model ---------------------------------------------------------------
-    "M": 20,
-    "P": 2,
-    "P_switch": None,   # slow-switching units; None = all P (backward-compatible)
-
-    # --- training ------------------------------------------------------------
-    "num_epochs": 300,
-    "batch_size": 16,
-    "sequence_length": 100,
-    "alpha": 1.0,
-    "end_alpha": 1.0,
-    "n_interleave": 4,
-    "start_lr": 1e-3,
-    "end_lr": 1e-3,
-    "batches_per_epoch": 10,
-    "forcing_mode": "itf",
-    "device": "cpu",
-    "verbose": True,
-
-    # --- regularisation ------------------------------------------------------
-    "switch_lambda": 0.0,
-    "pwl_timescale": 0.5,#0.95
-    "timescale_lambda": 0.001,
-    "incoming_lambda": 0.01,
-    "pwl_state_lambda": 0.01,   # L2 penalty on |h[-P:]|² — prevents post-switch divergence
-
-    # --- output --------------------------------------------------------------
-    "figure_path": "sinusoid_results/alignment.png",
-    "plot_every": 100,
-
-    # --- consistency ---------------------------------------------------------
-    "n_runs": 1,
-}
-
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-
-def main(cfg: dict = CONFIG) -> None:
+@hydra.main(version_base=None, config_path="conf", config_name="sinusoid")
+def main(config: DictConfig) -> None:
 
     mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
     mlflow.set_experiment("Sinusoid")
+
+    parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
+
+    cfg = OmegaConf.to_container(config, resolve=True)
     
-    with mlflow.start_run() as run:
+    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
     
         mlflow.log_params(cfg)
+        mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
 
         # ------------------------------------------------------------------
         # 1. Generate dataset
