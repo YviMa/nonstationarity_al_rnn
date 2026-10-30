@@ -111,11 +111,9 @@ def main(cfg: dict = CONFIG) -> None:
         # ------------------------------------------------------------------
         fr = cfg["freq_range"]
         ss = cfg["switch_strength"]
-        model_path = cfg["figure_path"].replace(".png", f"_ss{ss}_fr{fr[0]}-{fr[1]}_model.pt")
-
+        
         run_experiment(
             cfg, time_series, switch_times, segment_ids,
-            model_path=model_path,
             extra_checkpoint={"switch_strength": ss, "freq_range": fr},
             summary_lines=[f"  Segments                 : {n_segments}"],
         )

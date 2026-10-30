@@ -150,11 +150,8 @@ def main(cfg: dict = CONFIG):
         # ------------------------------------------------------------------
         # 2. Hand off to shared runner
         # ------------------------------------------------------------------
-        model_path = cfg["figure_path"].replace(".png", "_model.pt")
-
         run_experiment(
             cfg, time_series, switch_times, segment_ids,
-            model_path=model_path,
             extra_checkpoint={"system": system, "param_values": cfg["param_values"]},
             summary_lines=[
                 f"  System                   : {system}",

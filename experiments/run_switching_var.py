@@ -175,6 +175,7 @@ def main(cfg: dict = CONFIG) -> None:
         vis_alpha        = cfg.get("end_alpha") if cfg.get("end_alpha") is not None else cfg["alpha"]
         vis_n_interleave = cfg.get("n_interleave", 1)
         collect_pwl      = cfg["P"] > 0
+        base_stem        = cfg["figure_path"].replace(".png", "")
 
         def _run_trajectory(mdl):
             with torch.no_grad():

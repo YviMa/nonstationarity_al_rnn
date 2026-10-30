@@ -235,21 +235,23 @@ def main(cfg: dict = CONFIG):
         def _alignment_callback(mdl, epoch):
             is_final  = (epoch >= cfg["num_epochs"])
             tag       = "_final" if is_final else f"_epoch{epoch:04d}"
-            save_path = f"{base_stem}{tag}.png"
             gen_obs, pwl_traj, codes = _run_trajectory(mdl)
             n_trans = len(regime_change_times(codes))
-            plot_alignment(
-                time_series=raw,
-                generated_trajectory=gen_obs,
-                switch_times=np.array([], dtype=int),  # no ground truth
-                bitcodes=codes,
-                n_pwl_units=cfg["P"],
-                pwl_states=pwl_traj,
-                max_nodes=cfg.get("plot_max_nodes"),
-                save_path=save_path,
-                show=False,
-            )
-            print(f"    [epoch {epoch}] → {save_path}  (transitions: {n_trans})")
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                save_path = Path(tmp_dir) / f"{base_stem}{tag}.png"
+                plot_alignment(
+                    time_series=raw,
+                    generated_trajectory=gen_obs,
+                    switch_times=np.array([], dtype=int),  # no ground truth
+                    bitcodes=codes,
+                    n_pwl_units=cfg["P"],
+                    pwl_states=pwl_traj,
+                    max_nodes=cfg.get("plot_max_nodes"),
+                    save_path=save_path,
+                    show=False,
+                )
+                mlflow.log_artifact(save_path)
+                print(f"    [epoch {epoch}]  (transitions: {n_trans})")
 
         plot_every     = cfg.get("plot_every")
         epoch_callback = _alignment_callback if plot_every is not None else None
@@ -270,21 +272,23 @@ def main(cfg: dict = CONFIG):
                 def _run_callback(mdl, epoch, _stem=run_stem):
                     is_final  = (epoch >= cfg["num_epochs"])
                     tag       = "_final" if is_final else f"_epoch{epoch:04d}"
-                    save_path = f"{_stem}{tag}.png"
                     gen_obs, pwl_traj, codes = _run_trajectory(mdl)
                     n_trans = len(regime_change_times(codes))
-                    plot_alignment(
-                        time_series=raw,
-                        generated_trajectory=gen_obs,
-                        switch_times=np.array([], dtype=int),
-                        bitcodes=codes,
-                        n_pwl_units=cfg["P"],
-                        pwl_states=pwl_traj,
-                        max_nodes=cfg.get("plot_max_nodes"),
-                        save_path=save_path,
-                        show=False,
-                    )
-                    print(f"    [epoch {epoch}] → {save_path}  (transitions: {n_trans})")
+                    with tempfile.TemporaryDirectory() as tmp_dir:
+                        save_path = Path(tmp_dir) / f"{_stem}{tag}.png"
+                        plot_alignment(
+                            time_series=raw,
+                            generated_trajectory=gen_obs,
+                            switch_times=np.array([], dtype=int),
+                            bitcodes=codes,
+                            n_pwl_units=cfg["P"],
+                            pwl_states=pwl_traj,
+                            max_nodes=cfg.get("plot_max_nodes"),
+                            save_path=save_path,
+                            show=False,
+                        )
+                        mlflow.log_artifact(save_path)
+                        print(f"    [epoch {epoch}]  (transitions: {n_trans})")
                 cb = _run_callback if plot_every is not None else None
             else:
                 cb = epoch_callback
@@ -378,23 +382,26 @@ def main(cfg: dict = CONFIG):
         # 6. Plots
         # ------------------------------------------------------------------
         if epoch_callback is None and n_runs == 1:
-            plot_alignment(
-                time_series=raw,
-                generated_trajectory=generated_trajectory,
-                switch_times=np.array([], dtype=int),
-                bitcodes=bitcodes,
-                n_pwl_units=cfg["P"],
-                pwl_states=pwl_trajectory,
-                max_nodes=cfg.get("plot_max_nodes"),
-                save_path=fig_path,
-                show=True,
-            )
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                fig_path = Path(tmp_dir) / "alignment_final.png"
+                plot_alignment(
+                    time_series=raw,
+                    generated_trajectory=generated_trajectory,
+                    switch_times=np.array([], dtype=int),
+                    bitcodes=bitcodes,
+                    n_pwl_units=cfg["P"],
+                    pwl_states=pwl_trajectory,
+                    max_nodes=cfg.get("plot_max_nodes"),
+                    save_path=fig_path,
+                    show=True,
+                )
+                mlflow.log_artifact(fig_path)
+
 
         # ------------------------------------------------------------------
         # 7. Save checkpoint
         # ------------------------------------------------------------------
-        model_path = fig_path.replace("_alignment.png", "_model.pt").replace(".png", "_model.pt")
-        torch.save({
+        checkpoint = {
             "model_state_dict": model.state_dict(),
             "M": model.M, "P": model.P, "N": model.N, "d_input": model.d_input,
             "config":          cfg,
@@ -405,12 +412,13 @@ def main(cfg: dict = CONFIG):
             "external_inputs": external_inputs,
             "study":           study,
             "subject_id":      subject_id,
-        }, model_path)
-        mlflow.log_artifact(model_path)
-        print(f"\n  Model saved → {model_path}")
-
-        results_path = Path(fig_path).parent
-        mlflow.log_artifacts(results_path)
+        }
+        
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            model_path = Path(tmp_dir) / "model.pt"
+            torch.save(checkpoint, model_path)
+            mlflow.log_artifact(model_path)
+            print(f"\n  Model saved ")
 
 
 if __name__ == "__main__":

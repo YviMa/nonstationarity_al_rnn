@@ -28,6 +28,7 @@ from the repository root.
 import os
 import sys
 import mlflow
+import subprocess
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -45,14 +46,15 @@ CONFIG = {
     # [28, 35]    both chaotic, different attractor shape
     # [14, 28]    fixed-point (C±) → strange attractor
     # [28, 99.96] chaos → period-3 window
-    "param_values": [28.0, 99.96],
+    #"param_values": [28.0, 99.96],
+    "param_values": [28],
 
     # --- Fixed Lorenz parameters (forwarded as system_kwargs) ---------------
     "sigma": 10.0,
     "beta":  8.0 / 3.0,
 
     # --- Integration ----------------------------------------------------------
-    "segment_lengths": [1000, 1000],  # samples per segment
+    "segment_lengths": [30000],  # samples per segment
     "dt": 0.02,                        # RK4 step size (0.01 = standard)
     "warmup": 2000,                    # steps to land on attractor before recording
     "noise_std": 0.0,
@@ -73,8 +75,8 @@ CONFIG = {
     "P_switch": 1,
 
     # --- Training -------------------------------------------------------------
-    "num_epochs": 1,
-    "batch_size": 16,
+    "num_epochs": 500,
+    "batch_size": 32,
     "sequence_length": 78,
     "alpha": 1.0,
     "end_alpha": 1.0,
@@ -111,12 +113,13 @@ CONFIG = {
 
 def main(cfg: dict = CONFIG):
 
-    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
+    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow.db")
     mlflow.set_experiment("Lorenz63")
 
     with mlflow.start_run() as run:
 
         mlflow.log_params(cfg)
+        mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
         
         rho_vals = cfg["param_values"]
         sigma    = cfg.get("sigma", 10.0)
@@ -144,11 +147,8 @@ def main(cfg: dict = CONFIG):
         # ------------------------------------------------------------------
         # 2. Hand off to shared runner
         # ------------------------------------------------------------------
-        model_path = cfg["figure_path"].replace("_alignment.png", "_model.pt").replace(".png", "_model.pt")
-
         run_experiment(
             cfg, time_series, switch_times, segment_ids,
-            model_path=model_path,
             extra_checkpoint={"rho_vals": rho_vals},
             summary_lines=[
                 f"  System                   : Lorenz-63",

@@ -31,7 +31,6 @@ def run_experiment(
     time_series: np.ndarray,
     switch_times: np.ndarray,
     segment_ids: np.ndarray,
-    model_path: str,
     extra_checkpoint: dict | None = None,
     summary_lines: list[str] | None = None,
 ):
@@ -112,21 +111,24 @@ def run_experiment(
         def _cb(mdl, epoch):
             is_final  = (epoch >= cfg["num_epochs"])
             tag       = "_final" if is_final else f"_epoch{epoch:04d}"
-            save_path = f"{stem}{tag}.png"
             gen_obs, pwl_traj, codes = _run_trajectory(mdl)
             n_trans = len(regime_change_times(codes))
-            plot_alignment(
-                time_series=time_series,
-                generated_trajectory=gen_obs,
-                switch_times=switch_times,
-                bitcodes=codes,
-                n_pwl_units=cfg["P"],
-                pwl_states=pwl_traj,
-                max_nodes=cfg.get("plot_max_nodes"),
-                save_path=save_path,
-                show=False,
-            )
-            print(f"    [epoch {epoch}] → {save_path}  (transitions: {n_trans})")
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                save_path = Path(tmp_dir) / f"{stem}{tag}.png"
+                plot_alignment(
+                    time_series=time_series,
+                    generated_trajectory=gen_obs,
+                    switch_times=switch_times,
+                    bitcodes=codes,
+                    n_pwl_units=cfg["P"],
+                    pwl_states=pwl_traj,
+                    max_nodes=cfg.get("plot_max_nodes"),
+                    save_path=save_path,
+                    show=False,
+                )
+                mlflow.log_artifact(save_path)
+
+                print(f"    [epoch {epoch}] → {save_path}  (transitions: {n_trans})")
         return _cb
 
     plot_every = cfg.get("plot_every")
@@ -142,7 +144,7 @@ def run_experiment(
         run_stem = base_stem + (f"_run{run_idx + 1:02d}" if n_runs > 1 else "")
         cb       = _make_callback(run_stem) if plot_every is not None else None
 
-        print(f"\nTraining AL-RNN  {run_tag}M={cfg['M']}, P={cfg['P']}, "
+        print(f"\nTraining AL-RNN  run={run_tag}, M={cfg['M']}, P={cfg['P']}, "
               f"d_input={d_input}, epochs={cfg['num_epochs']} …")
 
         model, losses = train_alrnn(
@@ -239,26 +241,31 @@ def run_experiment(
     # 6. Final plots
     # ------------------------------------------------------------------
     if plot_every is None and n_runs == 1:
-        plot_alignment(
-            time_series=time_series,
-            generated_trajectory=generated_trajectory,
-            switch_times=switch_times,
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            fig_path = Path(tmp_dir) / "alignment_final.png"
+            plot_alignment(
+                time_series=time_series,
+                generated_trajectory=generated_trajectory,
+                switch_times=switch_times,
+                bitcodes=bitcodes,
+                n_pwl_units=cfg["P"],
+                pwl_states=pwl_trajectory,
+                max_nodes=cfg.get("plot_max_nodes"),
+                save_path=fig_path,
+                show=True,
+            )
+            mlflow.log_artifact(fig_path)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        dist_path = Path(tmp_dir) / "alignment_bitcode_dist.png"
+        plot_bitcode_distributions(
             bitcodes=bitcodes,
+            segment_ids=segment_ids,
             n_pwl_units=cfg["P"],
-            pwl_states=pwl_trajectory,
-            max_nodes=cfg.get("plot_max_nodes"),
-            save_path=fig_path,
+            save_path=dist_path,
             show=True,
         )
-
-    dist_path = fig_path.replace(".png", "_bitcode_dist.png")
-    plot_bitcode_distributions(
-        bitcodes=bitcodes,
-        segment_ids=segment_ids,
-        n_pwl_units=cfg["P"],
-        save_path=dist_path,
-        show=True,
-    )
+        mlflow.log_artifact(dist_path)
 
     # ------------------------------------------------------------------
     # 7. Save checkpoint
@@ -277,12 +284,12 @@ def run_experiment(
     }
     if extra_checkpoint:
         checkpoint.update(extra_checkpoint)
-    torch.save(checkpoint, model_path)
-    mlflow.log_artifact(model_path)
-    print(f"\n  Model saved → {model_path}")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        model_path = Path(tmp_dir) / "model.pt"
+        torch.save(checkpoint, model_path)
+        mlflow.log_artifact(model_path)
+        print(f"\n  Model saved ")
 
-    results_path = Path(fig_path).parent
-    mlflow.log_artifacts(results_path)
     return model, losses, bitcodes
 
 

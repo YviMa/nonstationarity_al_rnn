@@ -173,19 +173,10 @@ def main(cfg: dict = CONFIG):
         segment_ids[offset_ds:]         = 2
 
         # ------------------------------------------------------------------
-        # Resolve paths (fill in {patient} and {session} placeholders)
-        # ------------------------------------------------------------------
-        fig_path   = cfg["figure_path"].format(patient=patient, session=session)
-        model_path = fig_path.replace(".png", "_model.pt")
-        cfg        = dict(cfg)
-        cfg["figure_path"] = fig_path
-
-        # ------------------------------------------------------------------
         # Hand off to shared runner
         # ------------------------------------------------------------------
         run_experiment(
             cfg, x_ds, switch_times, segment_ids,
-            model_path=model_path,
             extra_checkpoint={
                 "session":          session,
                 "onset_sample":     onset_ds,

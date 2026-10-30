@@ -155,15 +155,11 @@ def main(cfg: dict = CONFIG) -> None:
         _describe_scenario(scenario, matrices, cfg)
 
         # ------------------------------------------------------------------
-        # 2. Resolve paths and hand off to shared runner
+        # 2. Hand off to shared runner
         # ------------------------------------------------------------------
-        fig_path   = cfg["figure_path"].format(scenario=scenario)
-        cfg        = {**cfg, "figure_path": fig_path}
-        model_path = fig_path.replace("_alignment.png", "_model.pt").replace(".png", "_model.pt")
 
         run_experiment(
             cfg, time_series, switch_times, segment_ids,
-            model_path=model_path,
             extra_checkpoint={"scenario": scenario},
             summary_lines=[f"  Scenario                 : {scenario}"],
         )
