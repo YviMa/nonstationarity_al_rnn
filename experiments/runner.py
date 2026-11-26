@@ -56,7 +56,7 @@ def run_experiment(
     
     T, _         = time_series.shape
     n_segments   = len(np.unique(segment_ids)) # no need to log because segment_ids is in checkpoint
-    fig_path     = cfg["figure_path"]
+    #fig_path     = cfg["figure_path"]
 
     # ------------------------------------------------------------------
     # 1. Standardise
@@ -78,8 +78,9 @@ def run_experiment(
     # ------------------------------------------------------------------
     # 3. Shared helpers
     # ------------------------------------------------------------------
-    os.makedirs(os.path.dirname(fig_path) or ".", exist_ok=True)
-    base_stem        = fig_path.replace(".png", "")
+    #os.makedirs(os.path.dirname(fig_path) or ".", exist_ok=True)
+    #base_stem        = fig_path.replace(".png", "")
+    base_stem = ""
     x_full           = torch.tensor(train_series, dtype=torch.float32).unsqueeze(0)
     u_full           = (torch.tensor(external_inputs, dtype=torch.float32).unsqueeze(0)
                         if external_inputs is not None else None)
@@ -123,7 +124,7 @@ def run_experiment(
                     n_pwl_units=cfg["P"],
                     pwl_states=pwl_traj,
                     max_nodes=cfg.get("plot_max_nodes"),
-                    save_path=save_path,
+                    save_path=str(save_path),
                     show=False,
                 )
                 mlflow.log_artifact(save_path)

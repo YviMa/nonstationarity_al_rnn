@@ -64,15 +64,16 @@ def _generate_data(cfg: dict):
 @hydra.main(version_base=None, config_path="conf", config_name="switching_var")
 def main(config: DictConfig) -> None:
 
-    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
+    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow.db")
     mlflow.set_experiment("SwitchingVAR")
-    ti_target = cfg.get("temporal_input_target", "all")
     parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    run_name = os.environ.get("MLFLOW_RUN_NAME")
+
     tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
     
     cfg = OmegaConf.to_container(config, resolve=True)
     
-    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
+    with mlflow.start_run(run_name=run_name, nested=bool(parent_run_id), tags=tags):
     
         mlflow.log_params(cfg)
         mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
@@ -97,6 +98,7 @@ def main(config: DictConfig) -> None:
         # ------------------------------------------------------------------
         # 3. Compute temporal external inputs (not part of observations)
         # ------------------------------------------------------------------
+        ti_target = cfg.get("temporal_input_target", "all")
         temporal_module = TemporalInput(
             mode=cfg["temporal_input_mode"] if cfg["use_temporal_input"] else "none"
         )
@@ -115,7 +117,7 @@ def main(config: DictConfig) -> None:
         vis_alpha        = cfg.get("end_alpha") if cfg.get("end_alpha") is not None else cfg["alpha"]
         vis_n_interleave = cfg.get("n_interleave", 1)
         collect_pwl      = cfg["P"] > 0
-        base_stem        = cfg["figure_path"].replace(".png", "")
+        base_stem        = ""
 
         def _run_trajectory(mdl):
             with torch.no_grad():

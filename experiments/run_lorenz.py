@@ -49,22 +49,23 @@ def main(config: DictConfig):
     mlflow.set_experiment("Lorenz63")
 
     parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    run_name = os.environ.get("MLFLOW_RUN_NAME")
     tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
 
     cfg = OmegaConf.to_container(config, resolve=True)
-    
-    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
+    with mlflow.start_run(run_name=run_name, nested=bool(parent_run_id), tags=tags):
 
         mlflow.log_params(cfg)
         mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
         
         rho_vals = cfg["param_values"]
         sigma    = cfg.get("sigma", 10.0)
-        beta     = cfg.get("beta",  8.0 / 3.0)
+        beta     = eval(cfg.get("beta",  8.0 / 3.0))
 
         # ------------------------------------------------------------------
         # 1. Generate data
         # ------------------------------------------------------------------
+
         print(f"Generating Lorenz-63  ρ={rho_vals}, σ={sigma}, β={beta:.4f}")
         time_series, switch_times, segment_ids = generate_switching_ode(
             system="lorenz63",

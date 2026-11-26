@@ -55,15 +55,17 @@ _PATIENT_SESSIONS = {
 @hydra.main(version_base=None, config_path="conf", config_name="eeg")
 def main(config: DictConfig):
 
-    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow_test.db")
+    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow.db")
     mlflow.set_experiment("EEG")
     
     parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
+    run_name = os.environ.get("MLFLOW_RUN_NAME")
+
     tags = {"mlflow.parentRunId": parent_run_id} if parent_run_id else {}
 
     cfg = OmegaConf.to_container(config, resolve=True)
     
-    with mlflow.start_run(nested=bool(parent_run_id), tags=tags):
+    with mlflow.start_run(run_name=run_name, nested=bool(parent_run_id), tags=tags):
     
         mlflow.log_params(cfg)
         mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
