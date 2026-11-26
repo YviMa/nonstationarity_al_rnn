@@ -17,3 +17,7 @@ __pycache__/
 #MLflow
 mlflow.db
 mlruns/
+
+#Hydra
+experiments/outputs/
+experiments/conf/
