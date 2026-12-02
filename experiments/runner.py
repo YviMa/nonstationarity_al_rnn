@@ -153,6 +153,7 @@ def run_experiment(
             train_data=train_series,
             M=cfg["M"],
             P=cfg["P"],
+            model = cfg.get("model"),
             num_epochs=cfg["num_epochs"],
             batch_size=cfg["batch_size"],
             sequence_length=cfg["sequence_length"],
