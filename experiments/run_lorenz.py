@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import numpy as np
 
-from data.switching_ode import generate_switching_ode
+from data.switching_ode import generate_switching_ode, generate_params
 from experiments.runner import run_experiment
 
 # ---------------------------------------------------------------------------
@@ -45,8 +45,8 @@ from experiments.runner import run_experiment
 @hydra.main(version_base=None, config_path="conf", config_name="lorenz")
 def main(config: DictConfig):
 
-    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow.db")
-    mlflow.set_experiment("Lorenz63")
+    #mlflow.set_tracking_uri("file:////gs/home/wernery/nonstationarity_al_rnn/experiments/mlruns")
+    #mlflow.set_experiment("Lorenz63")
 
     parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")
     run_name = os.environ.get("MLFLOW_RUN_NAME")
@@ -57,20 +57,36 @@ def main(config: DictConfig):
 
         mlflow.log_params(cfg)
         mlflow.set_tag("git_sha", subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip())
-        
-        rho_vals = cfg["param_values"]
+
+        switching_mode = cfg.get("switching_mode", None)
+        if switching_mode == None:
+            rho_vals = cfg["param_values"]
+            segment_lengths = cfg["segment_length"]
+        elif switching_mode == "continuous":
+            rho_range = cfg["param_values"]
+            if len(rho_range)!=2:
+                raise ValueError("With switching_mode=continuous, param_values must contain exactly 2 elements.")
+            length = cfg["segment_lengths"]
+            segment_lengths = np.ones(length, dtype=int)
+            if len(length)!=1:
+                raise ValueError("With switching_mode=continuous, segmend_lengths must contain exactly one element.")
+            functional_form = cfg["functional_form"]
+            param_kwargs = cfg.get("param_kwargs", {})
+            rho_vals = generate_params(rho_range, length[0], functional_form, **param_kwargs)
+        else:
+            raise ValueError("Not a valid switching mode.")
         sigma    = cfg.get("sigma", 10.0)
         beta     = eval(cfg.get("beta",  8.0 / 3.0))
 
         # ------------------------------------------------------------------
         # 1. Generate data
         # ------------------------------------------------------------------
-
+        
         print(f"Generating Lorenz-63  ρ={rho_vals}, σ={sigma}, β={beta:.4f}")
         time_series, switch_times, segment_ids = generate_switching_ode(
             system="lorenz63",
             param_values=rho_vals,
-            segment_lengths=cfg["segment_lengths"],
+            segment_lengths=segment_lengths,
             dt=cfg["dt"],
             warmup=cfg["warmup"],
             noise_std=cfg["noise_std"],

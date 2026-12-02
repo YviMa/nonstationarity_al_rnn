@@ -241,7 +241,7 @@ def run_experiment(
     # ------------------------------------------------------------------
     # 6. Final plots
     # ------------------------------------------------------------------
-    if plot_every is None and n_runs == 1:
+    '''if plot_every is None and n_runs == 1:
         with tempfile.TemporaryDirectory() as tmp_dir:
             fig_path = Path(tmp_dir) / "alignment_final.png"
             plot_alignment(
@@ -266,7 +266,7 @@ def run_experiment(
             save_path=dist_path,
             show=True,
         )
-        mlflow.log_artifact(dist_path)
+        mlflow.log_artifact(dist_path)'''
 
     # ------------------------------------------------------------------
     # 7. Save checkpoint

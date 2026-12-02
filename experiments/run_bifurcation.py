@@ -47,7 +47,7 @@ from experiments.runner import run_experiment
 @hydra.main(version_base=None, config_path="conf", config_name="bifurcation")
 def main(config: DictConfig):
 
-    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow.db")
+    mlflow.set_tracking_uri("file:////gs/home/wernery/nonstationarity_al_rnn/experiments/mlruns")
     mlflow.set_experiment("Bifurcation")
 
     parent_run_id = os.getenv("MLFLOW_PARENT_RUN_ID")

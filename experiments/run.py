@@ -32,7 +32,7 @@ def main():
 
     is_sweep = "-m" in hydra_args or "--multirun" in hydra_args
 
-    mlflow.set_tracking_uri("sqlite:////gs/home/wernery/nonstationarity_al_rnn/mlflow.db")
+    mlflow.set_tracking_uri("file:////gs/home/wernery/nonstationarity_al_rnn/experiments/mlruns")
     exp_name = EXPERIMENT_REGISTRY[script]
     mlflow.set_experiment(exp_name)
 
