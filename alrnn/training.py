@@ -4,6 +4,7 @@ import torch
 import torch.nn as nn
 
 from .model import AL_RNN
+from models.time_dependent_model import TimeDepALRNN
 
 
 class ALRNNDataset:
@@ -221,7 +222,7 @@ def train_alrnn(train_data, M, P, num_epochs=500, batch_size=8,
                 sequence_length=50, alpha=1.0, end_alpha=None,
                 n_interleave=1,
                 start_lr=1e-3, end_lr=1e-5, batches_per_epoch=30,
-                device='cpu', verbose=False, model=None,
+                device='cpu', verbose=False, model=None, model_kwargs={},
                 forcing_mode='gtf', external_inputs=None,
                 weight_decay=1e-5, switch_lambda=0.0, pwl_timescale=None,
                 timescale_lambda=0.0, incoming_lambda=0.0,
@@ -373,6 +374,11 @@ def train_alrnn(train_data, M, P, num_epochs=500, batch_size=8,
                        pwl_timescale=pwl_timescale,
                        temporal_input_target=temporal_input_target,
                        P_switch=P_switch).to(device)
+    elif model == "TimeDepALRNN":
+        model = TimeDepALRNN(M=M, P=P, N=N, d_input=d_input,
+                       pwl_timescale=pwl_timescale,
+                       temporal_input_target=temporal_input_target,
+                       P_switch=P_switch, **model_kwargs)
     else:
         model = model.to(device)
 
