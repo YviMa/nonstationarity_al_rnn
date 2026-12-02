@@ -21,3 +21,6 @@ mlruns/
 #Hydra
 experiments/outputs/
 experiments/conf/
+
+# Automation
+batch.py
