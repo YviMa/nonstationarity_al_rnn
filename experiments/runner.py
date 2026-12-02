@@ -126,6 +126,7 @@ def run_experiment(
                     max_nodes=cfg.get("plot_max_nodes"),
                     save_path=str(save_path),
                     show=False,
+                    switching_mode=cfg.get("switching_mode", "discrete"),
                 )
                 mlflow.log_artifact(save_path)
 
@@ -241,7 +242,7 @@ def run_experiment(
     # ------------------------------------------------------------------
     # 6. Final plots
     # ------------------------------------------------------------------
-    '''if plot_every is None and n_runs == 1:
+    if plot_every is None and n_runs == 1:
         with tempfile.TemporaryDirectory() as tmp_dir:
             fig_path = Path(tmp_dir) / "alignment_final.png"
             plot_alignment(
@@ -254,6 +255,7 @@ def run_experiment(
                 max_nodes=cfg.get("plot_max_nodes"),
                 save_path=fig_path,
                 show=True,
+                switching_mode=cfg.get("switching_mode", "discrete"),
             )
             mlflow.log_artifact(fig_path)
 
@@ -266,7 +268,7 @@ def run_experiment(
             save_path=dist_path,
             show=True,
         )
-        mlflow.log_artifact(dist_path)'''
+        mlflow.log_artifact(dist_path)
 
     # ------------------------------------------------------------------
     # 7. Save checkpoint
