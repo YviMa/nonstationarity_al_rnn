@@ -154,6 +154,7 @@ def run_experiment(
             M=cfg["M"],
             P=cfg["P"],
             model = cfg.get("model"),
+            model_kwargs = cfg.get("model_kwargs", {}),
             num_epochs=cfg["num_epochs"],
             batch_size=cfg["batch_size"],
             sequence_length=cfg["sequence_length"],
@@ -268,6 +269,7 @@ def run_experiment(
             n_pwl_units=cfg["P"],
             save_path=dist_path,
             show=True,
+            switching_mode=cfg.get("switching_mode", "discrete")
         )
         mlflow.log_artifact(dist_path)
 
