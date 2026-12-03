@@ -25,12 +25,13 @@ class TimeDepALRNN(AL_RNN):
         batch_size = u.shape[0]
         weights_mod = self.weights_model(u).reshape((batch_size, self.P_switch, self.P_switch))
         weights_new = self.W.clone()
-        weights_new[:self.P_switch, :self.P_switch] = weights_mod 
+        weights_new = weights_new.expand(batch_size, -1, -1).clone()
+        weights_new[...,-self.P_switch:, -self.P_switch:] = weights_mod 
 
         z_unactivated = torch.clone(z)
         if self.P > 0:
             z[..., -self.P:] = F.relu(z[..., -self.P:])
-        out = self.A * z_unactivated + z @ weights_new.t() + self.h
+        out = self.A * z_unactivated + torch.bmm(z.unsqueeze(1), weights_new.transpose(-2, -1)).squeeze(1) + self.h
 
         return out
 
