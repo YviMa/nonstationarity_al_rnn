@@ -88,6 +88,7 @@ def plot_alignment(
     max_nodes: int = None,
     save_path: str = "alignment.png",
     show: bool = False,
+    switching_mode: str = "discrete",
 ) -> None:
     """Visualise observations, AL-RNN trajectory, and PWL unit states.
 
@@ -147,8 +148,9 @@ def plot_alignment(
                 label="observed" if i == 0 else None)
         ax.plot(t_axis, generated_trajectory[:, i], lw=0.8, color="coral",
                 alpha=0.8, label="AL-RNN" if i == 0 else None)
-        for t_gt in switch_times:
-            ax.axvline(t_gt, color="black", linestyle="--", lw=1.1, alpha=0.8)
+        if switching_mode == "discrete":
+            for t_gt in switch_times:
+                ax.axvline(t_gt, color="black", linestyle="--", lw=1.1, alpha=0.8)
         ax.set_ylabel(f"node {i}", fontsize=8)
         ax.tick_params(labelsize=7)
 
@@ -158,8 +160,9 @@ def plot_alignment(
         _shade_background(ax, bitcodes, code_to_color)
         ax.plot(t_axis, pwl_states[:, p], lw=0.9, color="mediumpurple")
         ax.axhline(0, color="black", lw=0.8, linestyle=":")
-        for t_gt in switch_times:
-            ax.axvline(t_gt, color="black", linestyle="--", lw=1.1, alpha=0.8)
+        if switching_mode == "discrete":
+            for t_gt in switch_times:
+                ax.axvline(t_gt, color="black", linestyle="--", lw=1.1, alpha=0.8)
         ax.set_ylabel(f"PWL {p}\n(pre-ReLU)", fontsize=8)
         ax.tick_params(labelsize=7)
 
@@ -172,7 +175,7 @@ def plot_alignment(
         Line2D([0], [0], color="coral",        lw=1.5, label="AL-RNN"),
         Line2D([0], [0], color="mediumpurple", lw=1.5, label="PWL (pre-ReLU)"),
     ]
-    if len(switch_times) > 0:
+    if len(switch_times) > 0 and switching_mode=="discrete":
         legend_handles.append(
             Line2D([0], [0], color="black", lw=1.1, linestyle="--", label="GT switch")
         )
@@ -191,6 +194,7 @@ def plot_bitcode_distributions(
     n_pwl_units: int,
     save_path: str = "bitcode_distributions.png",
     show: bool = False,
+    switching_mode: str = "discrete",
 ) -> None:
     """Bar charts of bitcode relative frequencies, one subplot per segment.
 
@@ -213,45 +217,67 @@ def plot_bitcode_distributions(
     cmap = plt.get_cmap("tab10", max(n_codes, 2))
     code_to_color = {int(c): cmap(i) for i, c in enumerate(unique_codes)}
 
-    segments = np.unique(segment_ids)
-    n_segments = len(segments)
-    bit_width = max(n_pwl_units, 1)
-    x_labels = [f"{int(c):0{bit_width}b}" for c in unique_codes]
-    x_pos = np.arange(n_codes)
+    if switching_mode == "discrete":
+        segments = np.unique(segment_ids)
+    
+        n_segments = len(segments)
+        bit_width = max(n_pwl_units, 1)
+        x_labels = [f"{int(c):0{bit_width}b}" for c in unique_codes]
+        x_pos = np.arange(n_codes)
 
-    fig, axes = plt.subplots(
-        1, n_segments,
-        figsize=(max(4, 1.5 * n_codes) * n_segments, 3.5),
-        sharey=True,
-    )
-    if n_segments == 1:
-        axes = [axes]
+        fig, axes = plt.subplots(
+            1, n_segments,
+            figsize=(max(4, 1.5 * n_codes) * n_segments, 3.5),
+            sharey=True,
+        )
+        if n_segments == 1:
+            axes = [axes]
 
-    for ax, seg in zip(axes, segments):
-        mask = segment_ids == seg
-        seg_codes = bitcodes[mask]
-        counts = np.array([np.sum(seg_codes == c) for c in unique_codes], dtype=float)
-        total = counts.sum()
-        rel_freq = counts / total if total > 0 else counts
+        for ax, seg in zip(axes, segments):
+            mask = segment_ids == seg
+            seg_codes = bitcodes[mask]
+            counts = np.array([np.sum(seg_codes == c) for c in unique_codes], dtype=float)
+            total = counts.sum()
+            rel_freq = counts / total if total > 0 else counts
 
-        bar_colors = [code_to_color[int(c)] for c in unique_codes]
-        ax.bar(x_pos, rel_freq, color=bar_colors, edgecolor="white", linewidth=0.5)
-        ax.set_xticks(x_pos)
-        ax.set_xticklabels(x_labels, rotation=45, ha="right", fontsize=8)
-        ax.set_title(f"Segment {int(seg)}", fontsize=10)
-        ax.set_xlabel("Bitcode", fontsize=9)
-        ax.tick_params(labelsize=8)
-        ax.set_ylim(0, 1)
+            bar_colors = [code_to_color[int(c)] for c in unique_codes]
+            ax.bar(x_pos, rel_freq, color=bar_colors, edgecolor="white", linewidth=0.5)
+            ax.set_xticks(x_pos)
+            ax.set_xticklabels(x_labels, rotation=45, ha="right", fontsize=8)
+            ax.set_title(f"Segment {int(seg)}", fontsize=10)
+            ax.set_xlabel("Bitcode", fontsize=9)
+            ax.tick_params(labelsize=8)
+            ax.set_ylim(0, 1)
 
-    axes[0].set_ylabel("Relative frequency", fontsize=9)
-    fig.suptitle(
-        f"Bitcode distributions per segment  "
-        f"(P={n_pwl_units} ReLU unit{'s' if n_pwl_units != 1 else ''})",
-        fontsize=10, y=1.02,
-    )
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=150, bbox_inches="tight")
-    if show:
-        plt.show()
-    plt.close(fig)
-    print(f"Bitcode distribution figure saved to {save_path}")
+        axes[0].set_ylabel("Relative frequency", fontsize=9)
+        fig.suptitle(
+            f"Bitcode distributions per segment  "
+            f"(P={n_pwl_units} ReLU unit{'s' if n_pwl_units != 1 else ''})",
+            fontsize=10, y=1.02,
+        )
+        plt.tight_layout()
+        plt.savefig(save_path, dpi=150, bbox_inches="tight")
+        if show:
+            plt.show()
+        plt.close(fig)
+        print(f"Bitcode distribution figure saved to {save_path}")
+
+    elif switching_mode == "continuous":
+        n_bins = len(np.unique(bitcodes))
+        segments = np.lib.stride_tricks.sliding_window_view(bitcodes, len(bitcodes)//10)
+        hists = np.zeros((segments.shape[0], n_bins))
+        for idx, seg in enumerate(segments):
+            hists[idx,:], _ = np.histogram(seg, bins=n_bins, density=True)
+
+        fig, ax = plt.subplots(figsize=(max(4, 1.5 * n_bins), 3.5))
+        im = ax.imshow(hists, aspect='auto', origin='lower')
+        ax.set_xlabel("Bitcode")
+        cbar=fig.colorbar(im, ax=ax)
+        cbar.set_label("Probability mass", fontsize=12)
+        plt.tight_layout
+        plt.savefig(save_path, dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        print(f"Bitcode distribution figure saved to {save_path}")
+        
+    else:
+        raise ValueError("Not a valid switching_mode.")
