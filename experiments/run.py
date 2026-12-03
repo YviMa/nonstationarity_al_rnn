@@ -52,8 +52,11 @@ def main():
         single_name = wrapper_args.run_name or "unnamed_single_run"
         print("Launching Single Run...")
         os.environ.pop("MLFLOW_PARENT_RUN_ID", None)
+
+        env = os.environ.copy()
+        env["MLFLOW_RUN_NAME"] = single_name
         
-        result = subprocess.run([sys.executable, script] + hydra_args)
+        result = subprocess.run([sys.executable, script] + hydra_args, env=env)
         sys.exit(result.returncode)
 
 if __name__ == "__main__":
