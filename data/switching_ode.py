@@ -40,6 +40,34 @@ Usage::
 import numpy as np
 from typing import List, Optional, Tuple
 
+# ---------------------------------------------------------------------------
+# Utilities
+# ---------------------------------------------------------------------------
+def generate_params(param_range, length, functional_form, period=100, decay_const=1):
+    param_lo, param_hi = param_range
+    t = np.arange(length)
+
+    if functional_form == "periodic":
+        if param_lo != param_hi:
+            raise ValueError("If functional_form is set to periodic, param_lo must be equal to param_hi.")
+        params = param_hi*np.cos(2*np.pi/period*t)
+    if functional_form == "exponential_decay":
+        b = (param_lo - param_hi*np.exp(-decay_const)) / (1-np.exp(-decay_const))
+        a = param_hi-b
+        params = a*np.exp(-decay_const*t/length)+b        
+    if functional_form == "sigmoid":
+        pass
+    if functional_form == "linear":
+        gain = (param_hi-param_lo)/length
+        params = gain*t + param_lo
+    if functional_form == "linear_periodic":
+        pass
+    if functional_form == "exponential_periodic":
+        pass
+    if functional_form == "van_der_pol":
+        pass
+
+    return params
 
 # ---------------------------------------------------------------------------
 # RK4 integrator (autonomous ODEs only — no explicit time dependence)
