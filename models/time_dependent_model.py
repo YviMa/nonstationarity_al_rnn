@@ -16,6 +16,9 @@ class TimeDepALRNN(AL_RNN):
                         nn.ReLU(),
                         nn.Linear(mlp_hidden_dim, self.P_switch * self.P_switch),
                     )
+            last_layer = weights_model[-1]
+            nn.init.zeros_(last_layer.weight)
+            nn.init.zeros_(last_layer.bias)
         elif weights_model == "AL-RNN":
             raise NotImplementedError
         else:
