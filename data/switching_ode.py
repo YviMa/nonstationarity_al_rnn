@@ -48,9 +48,7 @@ def generate_params(param_range, length, functional_form, period=100, decay_cons
     t = np.arange(length)
 
     if functional_form == "periodic":
-        if param_lo != param_hi:
-            raise ValueError("If functional_form is set to periodic, param_lo must be equal to param_hi.")
-        params = param_hi*np.cos(2*np.pi/period*t)
+        params = (param_hi-param_lo)*np.cos(2*np.pi/period*t) + param_lo
     if functional_form == "exponential_decay":
         b = (param_lo - param_hi*np.exp(-decay_const)) / (1-np.exp(-decay_const))
         a = param_hi-b
