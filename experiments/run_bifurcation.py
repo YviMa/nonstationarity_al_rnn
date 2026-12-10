@@ -38,7 +38,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from data.switching_ode import generate_switching_ode
+from data.switching_ode import generate_switching_ode, generate_params
 from experiments.runner import run_experiment
 
 # ---------------------------------------------------------------------------
