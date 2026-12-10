@@ -74,7 +74,7 @@ def main(config: DictConfig):
 
         switching_mode = cfg.get("switching_mode", None)
         if switching_mode == None:
-            rho_vals = cfg["param_values"]
+            param_vals = cfg["param_values"]
             segment_lengths = cfg["segment_lengths"]
         elif switching_mode == "continuous":
             rho_range = cfg["param_values"]
