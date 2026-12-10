@@ -34,6 +34,7 @@ import mlflow
 import hydra
 import subprocess
 from omegaconf import OmegaConf, DictConfig
+import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -88,7 +89,7 @@ def main(config: DictConfig):
             rho_vals = generate_params(rho_range, length[0], functional_form, **param_kwargs)
         else:
             raise ValueError("Not a valid switching mode.")
-            
+
         time_series, switch_times, segment_ids = generate_switching_ode(
             system=system,
             param_values=cfg["param_values"],
