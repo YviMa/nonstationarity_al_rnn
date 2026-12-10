@@ -86,14 +86,14 @@ def main(config: DictConfig):
                 raise ValueError("With switching_mode=continuous, segmend_lengths must contain exactly one element.")
             functional_form = cfg["functional_form"]
             param_kwargs = cfg.get("param_kwargs", {})
-            rho_vals = generate_params(rho_range, length[0], functional_form, **param_kwargs)
+            param_vals = generate_params(rho_range, length[0], functional_form, **param_kwargs)
         else:
             raise ValueError("Not a valid switching mode.")
 
         time_series, switch_times, segment_ids = generate_switching_ode(
             system=system,
-            param_values=cfg["param_values"],
-            segment_lengths=cfg["segment_lengths"],
+            param_values=param_vals,
+            segment_lengths=segment_lengths,
             dt=cfg["dt"],
             warmup=cfg["warmup"],
             noise_std=cfg["noise_std"],
