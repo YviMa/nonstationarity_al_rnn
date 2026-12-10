@@ -21,6 +21,7 @@ mlruns/
 #Hydra
 experiments/outputs/
 experiments/conf/
+experiments/multirun/
 
 # Automation
 batch.py
