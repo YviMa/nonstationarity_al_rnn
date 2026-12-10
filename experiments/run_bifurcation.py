@@ -71,6 +71,24 @@ def main(config: DictConfig):
         if system == "hopf" and "omega" in cfg:
             system_kwargs["omega"] = cfg["omega"]
 
+        switching_mode = cfg.get("switching_mode", None)
+        if switching_mode == None:
+            rho_vals = cfg["param_values"]
+            segment_lengths = cfg["segment_length"]
+        elif switching_mode == "continuous":
+            rho_range = cfg["param_values"]
+            if len(rho_range)!=2:
+                raise ValueError("With switching_mode=continuous, param_values must contain exactly 2 elements.")
+            length = cfg["segment_lengths"]
+            segment_lengths = np.ones(length, dtype=int)
+            if len(length)!=1:
+                raise ValueError("With switching_mode=continuous, segmend_lengths must contain exactly one element.")
+            functional_form = cfg["functional_form"]
+            param_kwargs = cfg.get("param_kwargs", {})
+            rho_vals = generate_params(rho_range, length[0], functional_form, **param_kwargs)
+        else:
+            raise ValueError("Not a valid switching mode.")
+            
         time_series, switch_times, segment_ids = generate_switching_ode(
             system=system,
             param_values=cfg["param_values"],
